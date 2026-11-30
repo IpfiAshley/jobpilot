@@ -10,12 +10,20 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Check deployment secrets
+        run: |
+          test -n "$JOBPILOT_BASE_URL" || { echo "Set the JOBPILOT_BASE_URL repository secret."; exit 1; }
+          test -n "$INGESTION_TOKEN" || { echo "Set the JOBPILOT_INGESTION_TOKEN repository secret."; exit 1; }
+        env:
+          JOBPILOT_BASE_URL: ${{ secrets.JOBPILOT_BASE_URL }}
+          INGESTION_TOKEN: ${{ secrets.JOBPILOT_INGESTION_TOKEN }}
       - name: Ingest jobs
         run: >-
           curl --fail --silent --show-error --request POST
           --retry 5 --retry-all-errors --retry-delay 15
           --header "Authorization: Bearer ${INGESTION_TOKEN}"
-          "https://jobpilot-preview.onrender.com/api/v1/admin/ingest"
+          "${JOBPILOT_BASE_URL%/}/api/v1/admin/ingest"
         env:
+          JOBPILOT_BASE_URL: ${{ secrets.JOBPILOT_BASE_URL }}
           INGESTION_TOKEN: ${{ secrets.JOBPILOT_INGESTION_TOKEN }}
 
