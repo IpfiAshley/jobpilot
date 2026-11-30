@@ -5,7 +5,7 @@ JobPilot aggregates available job listings from documented public APIs and opera
 ## Architecture
 
 ```text
-GitHub Actions (daily) ──> protected Render ingestion endpoint ──> source adapters
+GitHub Actions (daily) ──> protected Railway ingestion endpoint ──> source adapters
                                                                   ├─ Adzuna ZA API (all sectors; API credentials needed)
                                                                   ├─ Jobicy public remote jobs API
                                                                   ├─ Remote OK public remote jobs feed
@@ -49,7 +49,7 @@ CV PDF/DOCX ──> parser ──> structured profile ──> TF-IDF / cosine ma
 
 Python 3.11–3.13 is recommended. Create a virtual environment, install with `pip install -e .`, copy `.env.example` to `.env`, and set the API credentials / RSS URLs you have permission to use. The SQLite database defaults to `./data/jobpilot.db` and is created on first run.
 
-Run `python scripts/run_ingestion.py` for one ingestion pass, or `uvicorn jobpilot.main:app --reload` for the API and dashboard at `http://localhost:8000`. The GitHub Actions workflow calls the protected Render ingestion endpoint daily at 04:15 UTC and can also be run manually. Add `INGESTION_TOKEN` on Render and the matching `JOBPILOT_INGESTION_TOKEN` GitHub Actions secret. Add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` to Render to enable broad South African listings from Adzuna. Configure `RSS_FEED_URLS` for additional permitted feeds.
+Run `python scripts/run_ingestion.py` for one ingestion pass, or `uvicorn jobpilot.main:app --reload` for the API and dashboard at `http://localhost:8000`. The GitHub Actions workflow calls the protected ingestion endpoint daily at 04:15 UTC and can also be run manually. Set `INGESTION_TOKEN`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and `RSS_FEED_URLS` in Railway's service variables as needed. Add the same token as the `JOBPILOT_INGESTION_TOKEN` GitHub Actions secret, and the service's public base URL as `JOBPILOT_BASE_URL`.
 
 ### CV matching library
 
@@ -73,7 +73,17 @@ Available endpoints include `POST /api/v1/cv/parse`, `POST /api/v1/cv/match`, `P
 
 ### Hosted preview
 
-`render.yaml` defines the Render Docker web service and `/health` check. The current preview uses a temporary free Render Postgres database and has no Adzuna credentials configured yet. Free Render Postgres expires 30 days after creation. Do not upload a real CV to a public preview; configure access controls before using personal data.
+Railway detects the root `Dockerfile` automatically. For a zero-cost preview, deploy the repository to Railway's Free plan. Attach a volume mounted at `/data`, then set `DATABASE_URL=sqlite:////data/jobpilot.db` so job listings survive restarts. Set `/health` as the service health check in Railway's dashboard. Railway's current Free plan includes $1 of monthly usage credit and stops services when that credit is exhausted; services sleep while idle. The app has no sign-in or user isolation yet, so keep the preview private and do not upload a real CV until authentication and access controls are added.
+
+### Deploy on Railway Free
+
+1. Create a new Railway project from the private GitHub repository; Railway detects and builds the Dockerfile.
+2. Add a volume mounted at `/data` and set `DATABASE_URL=sqlite:////data/jobpilot.db`.
+3. Set `/health` as the service health check. Add `INGESTION_TOKEN` and optional source / LLM credentials under service variables. Set `APP_ENV=preview`.
+4. Generate a Railway public domain. Copy its base URL into the GitHub repository secret `JOBPILOT_BASE_URL`; add the same ingestion token as `JOBPILOT_INGESTION_TOKEN`.
+5. Confirm the service responds at `/health`, then run the GitHub Actions workflow once manually to populate the first listings.
+
+The free plan has a hard monthly usage cap: when the included credit is used, the service stops until the next billing cycle. The public preview is not suitable for personal CV uploads until authentication is implemented.
 
 ## Data source / coverage notes
 
