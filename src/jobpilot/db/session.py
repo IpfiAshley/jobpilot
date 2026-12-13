@@ -22,10 +22,20 @@ def _engine_url() -> str:
     return url
 
 
+_DATABASE_URL = _engine_url()
+if _DATABASE_URL.startswith("sqlite"):
+    _CONNECT_ARGS = {"check_same_thread": False}
+elif _DATABASE_URL.startswith("postgresql+psycopg://"):
+    # Supabase's serverless transaction pooler cannot keep prepared statements
+    # across transactions, so disable psycopg's automatic preparation.
+    _CONNECT_ARGS = {"prepare_threshold": None}
+else:
+    _CONNECT_ARGS = {}
+
 engine = create_engine(
-    _engine_url(),
+    _DATABASE_URL,
     pool_pre_ping=True,
-    connect_args={"check_same_thread": False} if _engine_url().startswith("sqlite") else {},
+    connect_args=_CONNECT_ARGS,
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
@@ -35,4 +45,3 @@ def create_schema() -> None:
     from jobpilot.models.job import Job  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
-
