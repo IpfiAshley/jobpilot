@@ -5,5 +5,11 @@
       "maxDuration": 60,
       "includeFiles": "src/jobpilot/web/**"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/v1/admin/ingest",
+      "schedule": "15 4 * * *"
+    }
+  ]
 }
