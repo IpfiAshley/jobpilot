@@ -1,7 +1,5 @@
-name: Daily job ingestion
+name: Manual job ingestion
 on:
-  schedule:
-    - cron: "15 4 * * *"
   workflow_dispatch:
 jobs:
   ingest:
