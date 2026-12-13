@@ -45,13 +45,15 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/api/v1/admin/ingest")
 @app.post("/api/v1/admin/ingest")
 def run_ingestion(authorization: str | None = Header(default=None)) -> dict:
     settings = get_settings()
-    if not settings.ingestion_token:
+    valid_secrets = (settings.ingestion_token, settings.cron_secret)
+    if not any(valid_secrets):
         raise HTTPException(status_code=503, detail="Scheduled ingestion is not configured")
-    expected = f"Bearer {settings.ingestion_token}"
-    if not hmac.compare_digest(authorization or "", expected):
+    supplied = authorization or ""
+    if not any(secret and hmac.compare_digest(supplied, f"Bearer {secret}") for secret in valid_secrets):
         raise HTTPException(status_code=401, detail="Invalid ingestion credentials")
 
     sources = configured_sources(settings)
